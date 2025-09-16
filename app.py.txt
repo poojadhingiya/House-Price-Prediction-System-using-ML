@@ -1,0 +1,45 @@
+import streamlit as st
+import pickle
+import pandas as pd
+
+# Load saved model and transformers
+model = pickle.load(open("model.pkl", "rb"))
+imputer = pickle.load(open("imputer.pkl", "rb"))
+encoder = pickle.load(open("encoder.pkl", "rb"))
+columns = pickle.load(open("columns.pkl", "rb"))
+
+st.markdown("<h1 style='color: #4CAF50;'>🏠 House Price Prediction</h1>", unsafe_allow_html=True)
+st.markdown("### Enter the house details below:")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    LotArea = st.number_input("Lot Area", value=8000)
+    FirstFlrSF = st.number_input("1st Floor Area", value=856)
+    Neighborhood = st.selectbox("Neighborhood", ['CollgCr', 'Veenker', 'Crawfor'])
+
+with col2:
+    YearBuilt = st.number_input("Year Built", value=2005)
+    SecondFlrSF = st.number_input("2nd Floor Area", value=450)
+    GrLivArea = st.number_input("Above Ground Living Area", value=1456)
+    HouseStyle = st.selectbox("House Style", ['1Story', '2Story'])
+    ExterQual = st.selectbox("Exterior Quality", ['TA', 'Gd', 'Ex'])
+
+if st.button("🔍 Predict Price"):
+    try:
+        df_num = pd.DataFrame([[LotArea, YearBuilt, FirstFlrSF, SecondFlrSF, GrLivArea]],
+                              columns=['LotArea', 'YearBuilt', '1stFlrSF', '2ndFlrSF', 'GrLivArea'])
+        df_num = pd.DataFrame(imputer.transform(df_num), columns=df_num.columns)
+
+        df_cat = pd.DataFrame([[Neighborhood, HouseStyle, ExterQual]],
+                              columns=['Neighborhood', 'HouseStyle', 'ExterQual'])
+        df_cat_encoded = pd.DataFrame(encoder.transform(df_cat), columns=encoder.get_feature_names_out())
+
+        final_input = pd.concat([df_num, df_cat_encoded], axis=1)
+        final_input = final_input.reindex(columns=columns, fill_value=0)
+
+        prediction = model.predict(final_input)[0]
+        st.success(f"🏡 Predicted House Price: **${round(prediction, 2)}**")
+
+    except Exception as e:
+        st.error(f"❌ Error: {str(e)}")
